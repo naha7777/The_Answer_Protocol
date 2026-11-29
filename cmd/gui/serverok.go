@@ -149,7 +149,6 @@ func ServerResponseOK(msg client.Message, player *Player, data *Data) {
 	case strings.HasPrefix(msg.Rest, "gave="):
 		item := strings.TrimPrefix(msg.Rest, "gave=")
 		data.g.inventory.remove(item)
-		data.conn.Send("LOOK")
 
 	// WHO
 	case strings.HasPrefix(msg.Rest, "players="):

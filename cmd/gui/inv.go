@@ -88,7 +88,7 @@ func (i *Inventory) BuildInv(str string) {
 	if str == "" {
 		return
 	}
-	items := strings.Split(str, ", ")
+	items := strings.Split(str, " ")
 
 	for _, item := range items {
 		item = strings.Trim(item, `"`)
@@ -177,7 +177,7 @@ func (i *Inventory) Update(str string) {
 	if strings.HasPrefix(str, "inventory=") {
 		str = strings.TrimPrefix(str, "inventory=")
 		str = strings.Trim(str, "[]")
-		items := strings.Split(str, ", ")
+		items := strings.Split(str, " ")
 
 		if items[0] != "" {
 			i.objects = items
@@ -201,8 +201,8 @@ func (i *Inventory) Update(str string) {
 		}
 		i.accessible = itemsID
 	}
-	fmt.Println(i.objects)
-	fmt.Println(i.accessible)
+	// fmt.Println(i.objects)
+	// fmt.Println(i.accessible)
 }
 
 // Clear empties the inventory (used on death). The accessible items are
