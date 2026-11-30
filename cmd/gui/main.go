@@ -15,7 +15,6 @@ import (
 	"fyne.io/fyne/v2/app"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/widget"
 )
 
 // /===========================================\
@@ -73,9 +72,6 @@ func main() {
 	}
 	inv := NewInv(w, &player, &data)
 	data.g.inventory = inv
-	logLabel := widget.NewLabel("")
-	logLabel.Wrapping = fyne.TextWrapWord
-	logView := container.NewVScroll(logLabel)
 
 	// Widgets init for base layout
 	btnContainer := newButtonContainer(background, &player, &data)
@@ -126,9 +122,7 @@ func main() {
 				fmt.Println(msg.Raw)
 				if msg.Raw == "EVT GAME OVER" {
 					gameOver = true
-					PopupGameOver(data.w, func() {
-						a.Quit()
-					})
+					PopupGameOver(data.w, func() { a.Quit() })
 					return
 				}
 				switch msg.Kind {
@@ -145,10 +139,8 @@ func main() {
 
 		fyne.Do(func() {
 			if !gameOver {
-				logLabel.SetText(logLabel.Text + "-- lost connection --\n")
-				logView.ScrollToBottom()
 				fmt.Fprintln(os.Stderr, "-- lost connection --")
-				a.Quit()
+				PopupLostConnection(data.w, func() { a.Quit() })
 			}
 		})
 	}()
