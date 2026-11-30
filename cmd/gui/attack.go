@@ -42,7 +42,7 @@ type BattleUI struct {
 	npcNameLabel    *widget.Label
 	playerLog       *widget.Label
 	npcLog          *widget.Label
-	effectsLog       *widget.Label
+	effectsLog      *widget.Label
 	content         fyne.CanvasObject
 	npcHealth       *HealthBar
 	playerHealth    *HealthBar
@@ -70,7 +70,7 @@ func NewBattleUI(player *Player, data *Data) *BattleUI {
 		npcNameLabel:    widget.NewLabel("enemy"),
 		playerLog:       widget.NewLabel(""),
 		npcLog:          widget.NewLabel(""),
-		effectsLog:       widget.NewLabel(""),
+		effectsLog:      widget.NewLabel(""),
 		effects:         map[string]string{},
 		player:          player,
 		data:            data,
