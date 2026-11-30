@@ -37,12 +37,20 @@ func Popup(w fyne.Window, txt string) {
 
 // Put gameoverpopup that disappear after 3 seconds
 func PopupGameOver(w fyne.Window, onDone func()) {
-	title := canvas.NewText("GAME OVER", color.NRGBA{R: 220, G: 20, B: 20, A: 255})
+	PopupBanner(w, "GAME OVER", "You are dead.... BYE!", color.NRGBA{R: 220, G: 20, B: 20, A: 255}, onDone)
+}
+
+func PopupLostConnection(w fyne.Window, onDone func()){
+	PopupBanner(w, "LOST CONNECTION", "The server is unreachable.... BYE!", color.NRGBA{R: 255, G: 140, B: 0, A: 255}, onDone)
+}
+
+func PopupBanner(w fyne.Window, titleTxt, subTxt string, titleColor color.Color, onDone func()) {
+	title := canvas.NewText(titleTxt, titleColor)
 	title.TextSize = 72
 	title.TextStyle = fyne.TextStyle{Bold: true}
 	title.Alignment = fyne.TextAlignCenter
 
-	subtitle := canvas.NewText("You are dead.... BYE!", color.NRGBA{R: 230, G: 230, B: 230, A: 255})
+	subtitle := canvas.NewText(subTxt, color.NRGBA{R: 230, G: 230, B: 230, A: 255})
 	subtitle.TextSize = 20
 	subtitle.Alignment = fyne.TextAlignCenter
 
@@ -70,7 +78,6 @@ func PopupGameOver(w fyne.Window, onDone func()) {
 		})
 	})
 }
-
 // Put popup that disappear after duration seconds
 func PopupWithDuration(w fyne.Window, txt string, duration time.Duration) {
 	if duration <= 0 {

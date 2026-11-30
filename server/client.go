@@ -101,7 +101,7 @@ func (client *Client) Death(d *Dispatcher) {
 	// reset client HP
 	client.hp = client.hp_max - (client.nb_death * 5)
 	if client.hp <= 0 {
-		client.Send("GAME OVER")
+		client.Send("EVT GAME OVER")
 		client.quit = true
 		return
 	}
