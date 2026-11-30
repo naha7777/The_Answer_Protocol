@@ -122,7 +122,7 @@ func (b *InfoBox) Update(d Data) {
 		b.members.SetText("")
 	}
 	b.playerOnline.SetText("Players online: " + strconv.Itoa(d.nb_players))
-	b.playerInRoom.SetText("Players in room: " + strconv.Itoa(b.player.room.nb_players))
+	b.playerInRoom.SetText("Players in room: " + strings.Join(b.player.room.players, ", ") + " (" + strconv.Itoa(b.player.room.nb_players) + ")")
 	b.group.SetText(fmt.Sprintf("Group: %s (leader %s)", p.group.Id, p.group.Leader))
 	b.members.SetText("Members: " + strings.Join(p.group.Members, ", "))
 	b.npc.SetText("NPC: " + strings.Join(p.room.npc, ", "))

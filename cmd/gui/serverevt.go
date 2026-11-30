@@ -124,6 +124,7 @@ func ServerResponseEVT(msg client.Message, player *Player, data *Data) {
 				}
 			}
 			data.playerInfo.Update(*data)
+			data.conn.Send("LOOK")
 		case "PLAYER":
 			data.conn.Send("LOOK")
 		}
