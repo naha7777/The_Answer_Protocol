@@ -70,7 +70,7 @@ func HandleConnection(connection net.Conn, dispatcher *Dispatcher,
 			// var inv []*game.Item
 			// inv = append(inv, item)
 			client = &Client{conn: connection, name: "", group: nil, room: room,
-				inventory: nil, hp: 10, hp_max: 10,
+				inventory: nil, hp: 100, hp_max: 100,
 				status: "exploration", strength: 10, target: "",
 				real_strength: 10, quit: false}
 		}
