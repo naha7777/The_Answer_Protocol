@@ -102,9 +102,9 @@ func Server(listener net.Listener) {
 	for {
 		connection, err := listener.Accept()
 		if err != nil {
-			// verrification vu que listener.Close est appele listenner.Accept
-			// retourne une net.ErrClosed donc on a ferme le listenner
-			// volontairement
+			// Verification: since `listener.Close()` is called,
+			// `listener.Accept()` returns a `net.ErrClosed` error, which
+			// confirms that we have closed the listener intentionally.
 			if errors.Is(err, net.ErrClosed) {
 				Srv().Info("server shutting down")
 				closeAllConns()

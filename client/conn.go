@@ -91,9 +91,11 @@ func (c *Conn) Err() error {
 const writeTimeout = 5 * time.Second
 
 func (c *Conn) Send(line string) error {
+	// Send a command to the server
 	c.mu.Lock()
 	defer c.mu.Unlock()
-
+	// If the server stops responding and the network is saturated, Write does
+	// not remain blocked indefinitely.
 	if err := c.conn.SetWriteDeadline(time.Now().Add(writeTimeout)); err != nil {
 		return err
 	}
