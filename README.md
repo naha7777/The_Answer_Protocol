@@ -24,7 +24,7 @@ The protocol is line-based: every message is a single UTF-8 line terminated by `
 
 ### Installation
 
-Install `go.mod` depedencies:
+Install `go.mod` dependencies:
 ```bash
 make install
 ```
@@ -48,13 +48,32 @@ go run ./cmd/cli
 
 With the Makefile:
 ```bash
-make server
-make cli
-make gui
+make server   # starts the server on :8080
+make cli      # starts the CLI client
+make gui      # starts the GUI
 ```
 
 The server can be stopped with `Ctrl+C`, or by typing `stop`, `quit` or `exit` in its terminal.
 Use `Ctrl+C` (not `Ctrl+Z`) to stop it: a suspended process keeps port 8080 busy.
+
+Always start the server first. The server and the clients must be started from the root of the repository (the server loads `data/world.json`).
+
+To free the port if an old server is still running:
+
+```bash
+fuser -k 8080/tcp
+```
+
+### Configuration
+
+The clients read the server address in a `.env` file (copy `.env.example` and put the IP of the machine hosting the server):
+
+```bash
+cp .env.example .env
+# SERVER_IP=10.11.1.5:8080
+```
+
+Without a `.env` file, the clients connect to `localhost:8080`.
 
 ## Architecture
 
@@ -68,9 +87,9 @@ Use `Ctrl+C` (not `Ctrl+Z`) to stop it: a suspended process keeps port 8080 busy
 ├── game/         # world model (rooms, items, NPCs, quests) and world loading
 ├── server/       # connection handling, dispatcher, command handlers
 ├── data/         # world.json and map
-└── Makefile
-└── go.mod
-└── go.sum
+├── Makefile
+├── go.mod
+├── go.sum
 └── README.md
 ```
 
@@ -84,6 +103,8 @@ For each line received, `Dispatch`:
 2. applies the anti-spam rule on `CHAT`,
 3. checks the player's status: during a fight (`combat`), only `ATTACK`, `DEFEND`, `FLEE`, `STATUS`, `USE_ITEM` and `INVENTORY` are allowed,
 4. calls the matching handler, or answers an unknown-command error.
+5. applies the command flood limit (20 commands per second per player)
+
 This design was chosen over inline handling in the connection loop because adding a command only means writing a handler and registering it, and because the connection code stays independent of the game rules.
 
 ### Concurrency model
@@ -93,6 +114,11 @@ This design was chosen over inline handling in the connection loop because addin
 - The number of connections is tracked with a counter and limited to 30 (`ERR 019 SERVER_FULL` beyond that).
 - Cleanup (removing the player from the room, dropping the inventory, updating stats) is done in one place: a `defer` in `HandleConnection`. It runs whether the player typed `QUIT`, closed the terminal, or lost the connection.
 - Graceful shutdown: `Ctrl+C` / `SIGTERM` / the `stop` command close the listener, which makes the accept loop return.
+- Connections are tracked, so a shutdown closes them all and waits for each handler (`sync.WaitGroup`) before stopping.
+- A panic in a handler is recovered: only that player is disconnected, the server keeps running (`ERR 500 INTERNAL`).
+- Events sent to several players go through one `broadcast` function; a player whose connection is lost is flagged and skipped.
+- The server was run under the Go race detector (`-race`) with concurrent connections and disconnections.
+
 ### TCP stream handling
 
 TCP is a stream of bytes, not a stream of messages. The server reads with a `bufio.Reader` and only processes a command once the terminating `\n` has arrived:
@@ -100,6 +126,7 @@ TCP is a stream of bytes, not a stream of messages. The server reads with a `buf
 - **Fragmentation**: a command split across several packets is buffered until the full line is received.
 - **Coalescence**: several commands received in one packet are processed one by one.
 - **Line limit**: lines longer than 1024 bytes are discarded and answered with `ERR 016 LINE_TOO_LONG`, without closing the connection.
+
 ### Resource limits
 
 | Limit | Value |
@@ -109,6 +136,8 @@ TCP is a stream of bytes, not a stream of messages. The server reads with a `buf
 | Inventory size | 100 items |
 | Chat frequency | 1 message per 2 seconds per player |
 | Username length | 20 char |
+| Command rate | 20 commands per second per player |
+| COnnections per address | 5 per 10 seconds (logged as abuse)
 
 ### Client side
 
@@ -116,7 +145,7 @@ The `client` package opens the connection, reads server lines in a goroutine and
 
 The CLI puts the terminal in raw mode (`golang.org/x/term`) to handle the history with the up/down arrows, and prints server messages without breaking the line being typed.
 
-## Protocole Implementation
+## Protocol Implementation
 
 ### Commands (current state)
 
@@ -128,27 +157,27 @@ The CLI puts the terminal in raw mode (`golang.org/x/term`) to handle the histor
 | `QUIT` | `OK bye` | | none |
 | `LOOK` | `OK look={"room": {"Id":"loc.square","Name":"Village Square","Description":"A bustling square.","Exits":{"east":"loc.market","north":"loc.forest"},"Players":["arbre"],"Items":["item.herbs","item.herbs"],"NPCs":["npc.village_guard"]}}` | | |
 | `MOVE <direction>` | `OK room=<room-id>` | `ERR 301 NO_EXIT` | none |
-| `TAKE <item id or name>` | `OK taken=<item-id>` | `ERR 007 ITEM_NOT_OBTAINABLE`, `ERR 404 ITEM_NOT_FOUND`, `ERR 017 FULL_INVENTORY` | `"EVT PLAYER TOOK <item_id>` |
-| `DROP <item id or name>` | `OK dropped=<item-id>` | `ERR 404 ITEM_NOT_FOUND` | `"EVT PLAYER DROPPED <item_id>` |
+| `TAKE <item id or name>` | `OK taken=<item-id>` | `ERR 007 ITEM_NOT_OBTAINABLE`, `ERR 404 ITEM_NOT_FOUND`, `ERR 017 FULL_INVENTORY` | `EVT PLAYER TOOK <item_id>` |
+| `DROP <item id or name>` | `OK dropped=<item-id>` | `ERR 404 ITEM_NOT_FOUND` | `EVT PLAYER DROPPED <item_id>` |
 | `INVENTORY` | `OK inventory=[item.a item.b]` | | |
 | `TALK <npc id or name>` | `OK talk=<npc_id>: <dialogue line>` | `ERR 404 NPC_NOT_FOUND` | |
-| `STATUS` | `OK status={"hp": <client_hp>, "max_hp": <client_maxp_hp>, "status": "<client_status>"}` | | none |
-| `ATTACK <npc id or name>` | `OK attack={"player_hp": 36, "player_max_hp": 100, "NPC_name": "Robber", "NPC_hp": 1, "NPC_max_hp": 100, "damage": 8, "damage_type": "normal", "status": "combat"}`, `OK attack=<ncp_id>=dead, "status"="<client_status>"`, `GAME OVER` | `ERR 404 NPC_NOT_FOUND`, `ERR 405 NPC_NOT_HOSTILE`, `ERR 014 NPC_IN_FIGHT` | `EVT NPC <npc_id> DEAD`, `EVT NPC FLEE, "status"="<player_status>"`, `EVT NPC ATTACK`, `EVT NPC REGENERATION : +5 hp`, `EVT POISON : -5 npc hp during <nb_turns> turns`, `EVT Strength : +5 player strength during <nb_turns> turns`, `EVT HEALTH : +5 player hp during <nb_turns> turns`, `EVT POISON : -5 player hp during <nb_turns> turns` |
-| `FLEE` | `OK flee=succed, "status"="<client_status>"`, `OK flee=fail, "status"="combat"`, `GAME OVER` | `ERR 013 NOT_IN_FIGHT` | `EVT NPC ATTACK`, `EVT NPC REGENERATION : +5 hp`, `EVT POISON : -5 npc hp during <nb_turns> turns`, `EVT Strength : +5 player strength during <nb_turns> turns`, `EVT HEALTH : +5 player hp during <nb_turns> turns`, `EVT POISON : -5 player hp during <nb_turns> turns` |
-| `DEFEND` | `OK defend, "status"="combat"`, `OK attack={"player_hp": 36, "player_max_hp": 100, "NPC_name": "Robber", "NPC_hp": 1, "NPC_max_hp": 100, "damage": 8, "damage_type": "normal", "status": "combat"}`, `GAME OVER` | `ERR 013 NOT_IN_FIGHT` | `EVT NPC FLEE, "status"="<client_status>"`, `EVT NPC ATTACK`, `EVT NPC REGENERATION : +5 hp`, `EVT POISON : -5 npc hp during <nb_turns> turns`, `EVT Strength : +5 player strength during <nb_turns> turns`, `EVT HEALTH : +5 player hp during <nb_turns> turns`, `EVT POISON : -5 player hp during <nb_turns> turns` |
-| `USE_ITEM <item>` | `OK use=<item_id>` | `ERR 012 IN_FIGHT`, `ERR 404 ITEM_NOT_FOUND`, `ERR 013 NOT_IN_FIGHT`, `GAME OVER` | `EVT BEER : -5 player hp during <nb_turns> turns`, `EVT SWORD : +5 player strength during <nb_turns> turns`, `EVT POISON POTION : -5 npc hp during <nb_turns> turns`, `EVT Strength POTION : +5 player strength during <nb_turns> turns`, `EVT HEALTH POTION : +5 player hp during <nb_turns> turns` |
+| `STATUS` | `OK status={"hp": <client_hp>, "max_hp": <client_max_hp>, "status": "<client_status>"}` | | none |
+| `ATTACK <npc id or name>` | `OK attack={"player_hp": 36, "player_max_hp": 100, "NPC_name": "Robber", "NPC_hp": 1, "NPC_max_hp": 100, "damage": 8, "damage_type": "normal", "status": "combat"}`, `OK attack=<npc_id>=dead, "status"="<client_status>"`, `GAME OVER` | `ERR 404 NPC_NOT_FOUND`, `ERR 405 NPC_NOT_HOSTILE`, `ERR 014 NPC_IN_FIGHT` | `EVT NPC <npc_id> DEAD`, `EVT NPC FLEE, "status"="<player_status>"`, `EVT NPC ATTACK`, `EVT NPC REGENERATION : +5 hp`, `EVT POISON : -5 npc hp during <nb_turns> turns`, `EVT STRENGTH : +5 player strength during <nb_turns> turns`, `EVT HEALTH : +5 player hp during <nb_turns> turns`, `EVT POISON : -5 player hp during <nb_turns> turns` |
+| `FLEE` | `OK flee=succed, "status"="<client_status>"`, `OK flee=fail, "status"="combat"`, `GAME OVER` | `ERR 013 NOT_IN_FIGHT` | `EVT NPC ATTACK`, `EVT NPC REGENERATION : +5 hp`, `EVT POISON : -5 npc hp during <nb_turns> turns`, `EVT STRENGTH : +5 player strength during <nb_turns> turns`, `EVT HEALTH : +5 player hp during <nb_turns> turns`, `EVT POISON : -5 player hp during <nb_turns> turns` |
+| `DEFEND` | `OK defend, "status"="combat"`, `OK attack={"player_hp": 36, "player_max_hp": 100, "NPC_name": "Robber", "NPC_hp": 1, "NPC_max_hp": 100, "damage": 8, "damage_type": "normal", "status": "combat"}`, `GAME OVER` | `ERR 013 NOT_IN_FIGHT` | `EVT NPC FLEE, "status"="<client_status>"`, `EVT NPC ATTACK`, `EVT NPC REGENERATION : +5 hp`, `EVT POISON : -5 npc hp during <nb_turns> turns`, `EVT STRENGTH : +5 player strength during <nb_turns> turns`, `EVT HEALTH : +5 player hp during <nb_turns> turns`, `EVT POISON : -5 player hp during <nb_turns> turns` |
+| `USE_ITEM <item>` | `OK use=<item_id>` | `ERR 012 IN_FIGHT`, `ERR 404 ITEM_NOT_FOUND`, `ERR 013 NOT_IN_FIGHT`, `GAME OVER` | `EVT BEER : -5 player hp during <nb_turns> turns`, `EVT SWORD : +5 player strength during <nb_turns> turns`, `EVT POISON POTION : -5 npc hp during <nb_turns> turns`, `EVT STRENGTH POTION : +5 player strength during <nb_turns> turns`, `EVT HEALTH POTION : +5 player hp during <nb_turns> turns` |
 | `WHO` | `OK players=<n>` | | |
-| `CHAT GLOBAL <msg>` | `OK` (sender) | `ERR 006 NO_CHAT_SPECIFIED`, `ERR 008 MISSING_MESSAGE`, `ERR 0 SPAM` | `EVT GLOBAL CHAT <username> <message>` to others |
+| `CHAT GLOBAL <msg>` | `OK` (sender) | `ERR 006 NO_CHAT_SPECIFIED`, `ERR 008 MISSING_MESSAGE`, `ERR 018 SPAM` | `EVT GLOBAL CHAT <username> <message>` to others |
 | `CHAT ROOM <msg>` | `OK` (sender) | `ERR 006 NO_CHAT_SPECIFIED`, `ERR 008 MISSING_MESSAGE`, `ERR 018 SPAM` | `EVT ROOM CHAT <username> <message>` to others in room |
 | `CHAT GROUP <msg>` | `OK` (sender) | `ERR 401 NOT_IN_GROUP`, `ERR 006 NO_CHAT_SPECIFIED`, `ERR 008 MISSING_MESSAGE`, `ERR 018 SPAM` | `EVT GROUP CHAT <username> <message>` to group members |
 | `GROUP CREATE <id>` | `OK group_created=<id>` | `ERR 402 ALREADY_IN_GROUP` | none |
 | `GROUP INVITE <user>` | `OK group_invited=<username>` | `ERR 003 CANT_FIND_USER`, `ERR 402 ALREADY_IN_GROUP`, `ERR 022 NOT_LEADER` | `EVT GROUP INVITE <leadername>` to the invited user |
 | `GROUP JOIN <leader>` | `OK group_joined=<id>` | `ERR 402 ALREADY_IN_GROUP`, `ERR 003 CANT_FIND_LEADER`, `ERR 004 THIS_USER_IS_NOT_A_LEADER`, `ERR 005 REQUIRE_INVITATION` | `EVT GROUP JOIN <username>` to members |
-| `GROUP LEAVE` | `OK GROUP LEAVE <group_id>` | `ERR 401 NOT_IN_GROUP` | `EVT group_leave=<username>` to remaining members |
+| `GROUP LEAVE` | `OK GROUP LEAVE <group_id>` | `ERR 401 NOT_IN_GROUP` | `EVT GROUP LEAVE <username>` to remaining members |
 | `INFO_GROUP` | `OK group_infos={"group": {"Id":"<group_ID>", "Leader":"group_Leader", "Members":"[<username> <username> <username>]", "Invited":"[<username>]"}` | `ERR 401 NOT_IN_GROUP` | none |
 | `QUEST <npc name or npc id>` | `OK quest={"quest_npc": "jewelry_merchant", "quest_id": "princess_necklace", "description": "Bring me a beautiful necklace please.", "reward": "Bravery", "status": "available"}` | `ERR 015 NO_QUEST_AVAILABLE`, `ERR 404 NPC_NOT_FOUND` | `EVT QUEST took=<quest_id>` |
 | `QUESTS` | `OK quests=[]`, `OK quests=[{"quest_npc": "princess", "quest_id": "princess_necklace", "status": "active", "progress": "0/1"}, {"quest_id": "example", "status": "completed"}]` | none | none |
-| `COMPLETE_QUEST <quest_id>` | `OK complete_quest=quest_id: completed`, `OK taken=item.potion`, `"OK gave=<item_id>"` | `ERR 015 NO_QUEST_AVAILABLE`, `ERR 011 INCOMPLETE_QUEST_REQUIREMENTS`, `ERR 404 NPC_NOT_FOUND`, `ERR 017 FULL_INVENTORY` | `EVT QUEST completed=<quest_id>` |
+| `COMPLETE_QUEST <quest_id>` | `OK complete_quest=quest_id: completed`, `OK taken=item.potion`, `OK gave=<item_id>` | `ERR 015 NO_QUEST_AVAILABLE`, `ERR 011 INCOMPLETE_QUEST_REQUIREMENTS`, `ERR 404 NPC_NOT_FOUND`, `ERR 017 FULL_INVENTORY` | `EVT QUEST completed=<quest_id>` |
 | `ABANDON_QUEST <quest_id>` | `OK abandoned=<quest_id>` | `ERR 015 NO_QUEST_AVAILABLE` | `EVT QUEST abandoned=<quest_id>` |
 | `FIND_QUESTS` | `OK find_quests={"quests":[{"npc":"Bartender","quests":["kill_pirate","kill_captain"]}]}` | `ERR 015 NO_QUEST_AVAILABLE` | none |
 | UNKNOWN COMMAND | | `ERR 001 UNKNOWN_COMMAND`| none |
@@ -173,7 +202,7 @@ The CLI puts the terminal in raw mode (`golang.org/x/term`) to handle the histor
 | 901 | SEND_FAILED | RFC |
 | 001  | UNKNOWN_COMMAND | **custom (not in RFC)** |
 | 002 | YOU_MUST_BE_CONNECTED | **custom (not in RFC)** |
-| 003 | CANT_FIND_USER | **custom (not in RFC)** |
+| 003 | CANT_FIND_USER / CANT_FIND_LEADER | **custom (not in RFC)** |
 | 004 | THIS_USER_IS_NOT_A_LEADER | **custom (not in RFC)** |
 | 005 | REQUIRE_INVITATION | **custom (not in RFC)** |
 | 006 | NO_CHAT_SPECIFIED | **custom (not in RFC)** |
@@ -205,9 +234,11 @@ The CLI puts the terminal in raw mode (`golang.org/x/term`) to handle the histor
 | Chat | `EVT <SCOPE> CHAT <username> <message>` | RFC |
 | Room presence | `EVT ROOM PRESENCE ENTER/LEAVE <username>` | RFC |
 | Stats | `EVT STATS players=<nb_player>` | RFC |
+| A player takes an item | EVT PLAYER TOOK <item_id> | **custom (not in RFC)** |
+| A player drops an item | EVT PLAYER DROPPED <item_id> | **custom (not in RFC)** |
 | Stats | `EVT STATS players_in_room=<nb_player>` | **custom (not in RFC)** |
 | NPC Death | `EVT NPC DEAD <npc_id>` | **custom (not in RFC)** |
-| NPC Flee | `EVT NPC FLEE, "status"="<npc_id>"` | **custom (not in RFC)** |
+| NPC Flee | `EVT NPC FLEE, "status"="<player_status>"` | **custom (not in RFC)** |
 | NPC Attack | `EVT NPC ATTACK` | **custom (not in RFC)** |
 | NPC Regeneration | `EVT NPC REGENERATION : +5 hp` | **custom (not in RFC)** |
 | I am dead | `EVT PLAYER DEATH` | **custom (not in RFC)** |
@@ -224,10 +255,11 @@ The CLI puts the terminal in raw mode (`golang.org/x/term`) to handle the histor
 | A player abandon a quest | `EVT QUEST abandoned=<quest_id>` | **custom (not in RFC)** |
 | A player complete a quest | `EVT QUEST completed=<quest_id>` | **custom (not in RFC)** |
 | A player take a quest | `EVT QUEST took=<quest_id>` | **custom (not in RFC)** |
+| A player is game over | `EVT GAME OVER` | **custom (not in RFC)** |
 
 ### Game Over
-`GAME OVER`
-If a player die, he respawn with less hp. If he dies too many times that we can't take off his HP, he is GAME OVER.\
+`EVT GAME OVER`
+If a player die, he respawn with less 5 hp. If he dies too many times that we can't take off his HP, he is GAME OVER.\
 He is disconnected from the server.
 
 ## Combat System
@@ -249,7 +281,7 @@ While in combat, the player can only use `DEFEND`, `FLEE`, `INVENTORY`, `STATUS`
 - `STATUS`: shows the player's HP, maximum HP and status.
 - `INVENTORY`: lets the player check which items can be used in the fight.
 
-After `ATTACK`, `DEFEND`, `FLEE` and `USE_ITEM`, the NPC reacts. It has 3 choices:
+After `ATTACK`, `DEFEND`, `failed FLEE` and `USE_ITEM`, the NPC reacts. It has 3 choices:
 - regenerate 5 HP,
 - attack the player (10% chance of a critical hit),
 - or flee (always succeeds).
@@ -274,13 +306,17 @@ If he is in the same room as an NPC that has an available quest, he takes it wit
 A quest can ask to bring items, to kill an NPC, or both.\
 Taking a quest makes it unavailable for the other players, unless it is abandoned with `ABANDON_QUEST <quest_id>`.\
 `QUESTS` shows the progress on the quests taken and the status (`active` or `completed`) of each.\
-The progress is represented with `progress: 0/2`, 2 is the number of tasks, and 0 the completed ones.
+The progress is represented with `progress: 0/2`, 2 is the number of tasks, and 0 the completed ones.\
 When the player has completed his progress' quest, he goes back to the NPC and uses `COMPLETE_QUEST <quest_id>`. The required items are given to the NPC (they are no longer available in the game) and the rewards go directly into his inventory.\
 For now, a completed quest is not available again for another player: it no longer exists.
 
 ## World Design
 
 ![World Map](data/map.jpeg "World Map")
+
+### World loading
+
+`game.LoadWorld` reads `data/world.json` (or the file given by `WORLD_FILE`) and rejects unknown JSON fields. `World.Validate` then checks every reference: exits, start and respawn rooms, items and NPCs placed in rooms, quests of each NPC, quest givers, objectives and rewards. The server **refuses to start** if one reference is broken, and logs each problem (`invalid world`). Rooms unreachable from the start room only produce a warning.
 
 ### World layout and room connections
 
@@ -329,10 +365,21 @@ An inventory is full at 100 items.
 ## Security
 
 - **Input size**: lines over 1024 bytes are rejected (`ERR 016 LINE_TOO_LONG`).
-- **Anti-spam**: one `CHAT` message every 2 seconds per player (`ERR 018 SPAM`).
-- **Connection limit**: 30 players at the same time (`ERR 019 SERVER_FULL`).
+- **Input validation**: invalid UTF-8 and control characters (such as terminal escape sequences) are rejected (`ERR 020 INVALID_INPUT`); user names are limited to 20 characters (`ERR 021 NAME_TOO_LONG`).
 - **Unique names**: two players cannot have the same name (`ERR 201 NAME_IN_USE`).
+- **Control characters**: control characters are rejected (`ERR 020 INVALID_INPUT`)
+- **Anti-spam**: one `CHAT` message every 2 seconds per player (`ERR 018 SPAM`).
+- **Command flood**: more than 20 commands per second is refused (`ERR 018 SPAM`) and logged once per burst.
+- **Connection limit**: 30 players at the same time (`ERR 019 SERVER_FULL`).
+- **Rapid connections**: more than 5 connections in 10 seconds from one address are logged as abuse.
+- **Crash isolation**: a panic is recovered per connection (`ERR 500 INTERNAL`).
+- **World integrity**: the server refuses to start with a broken world file.
 - **Encoding**: messages are UTF-8.
+
+```bash
+# control characters are rejected (ERR 020)
+printf 'CONNECT \033[2J\n' | timeout 3 nc localhost 8080
+```
 
 ## Server Logging
 
@@ -341,17 +388,17 @@ The server logs with the standard `log/slog` package (`server/logs.go`). Every l
 ### Format
 
 ```json
-{"time":"2026/11/25 11:13:40","level":"INFO","msg":"command","source":"SERVER","player":"h","ip":"10.11.1.5:39316","cmd":"ATTACK","args":["pizza"]}
+{"time":"2026/11/26 10:31:13.250","level":"INFO","msg":"command","source":"a","ip":"127.0.0.1:38610","cmd":"ATTACK","args":["pirate"]}
 ```
 
 | Field | Meaning |
 |---|---|
-| `time` | Date and time of the event (`YYYY/MM/DD HH:MM:SS`) |
+| `time` | Date and time of the event (`YYYY/MM/DD HH:MM:SS.mmm`) |
 | `level` | `INFO`, `WARN` or `ERROR` |
 | `source` | Who **caused** the event: the player name (or its address before `CONNECT`) for client actions, an NPC id for NPC actions, `SERVER` for what the server itself does (responses, events, start/stop, errors) |
 | `msg` | Type of event |
 | `ip` | Address of the **client** (`ip:port`), never the server's |
-| `player` | The player who **did** the action |
+| `player` | The player concerned, only on lines written by the server (disconnection, panic) |
 | `to` | The player who **received** a message (only on messages sent by the server) |
 
 ### Log levels
@@ -359,8 +406,8 @@ The server logs with the standard `log/slog` package (`server/logs.go`). Every l
 | Level | Used for | Examples |
 |---|---|---|
 | `INFO` | Normal activity | connection, command, response, event, quest, combat |
-| `WARN` | A mistake or abuse from the client, handled by the server | `ERR 404`, `ERR 018 SPAM`, line too long, server full |
-| `ERROR` | A failure of the **server** itself | `ERR 500 INTERNAL`, recovered panic, send failure, `accept` failure |
+| `WARN` | A mistake or abuse from the client, handled by the server | `ERR 404`, `ERR 018 SPAM`, line too long, server full, send failure |
+| `ERROR` | A failure of the **server** itself | `ERR 500 INTERNAL`, recovered panic, `accept` failure, listen failed, accept failed, cannot load world |
 
 A player typing a wrong command can only cause a `WARN`. An `ERROR` always means a bug or a failure on the server side.
 
@@ -378,7 +425,11 @@ A player typing a wrong command can only cause a `WARN`. An `ERROR` always means
 | `item taken` / `item dropped` | INFO | Item movements between rooms and inventories |
 | `combat` / `npc killed` | INFO | Damage dealt and received, NPC deaths |
 | `quest taken` / `quest completed` / `quest abandoned` | INFO | Quest progress |
-| `send failed` | ERROR | Writing to a client's connection failed |
+| `client unreachable` | WARN | A write to a client failed (connection lost); logged once per client |
+| `abuse: command flooding` | WARN | More than 20 commands per second |
+| `listen failed` / `accept failed` | ERROR | The server cannot listen / accept |
+| `world loaded` / `world validation` / `invalid world` | INFO / WARN / ERROR | World loading and validation results |
+| `move`, `talk`, `defend`, `flee`, `flee failed`, `death`, `respawn`, `npc action` | INFO | Game actions |
 | `panic recovered` | ERROR | A handler crashed: only that player is disconnected, the server keeps running (stack trace included) |
 | `abuse: chat spam` | WARN | More than one `CHAT` every 2 seconds |
 | `abuse: line too long` | WARN | Line over 1024 bytes |
@@ -393,13 +444,14 @@ Events sent to several players (presence, stats, chat, group) produce **one** lo
 
 ### Output
 
-Logs are written on the **standard output** (`stdout`) of the server. To keep a copy in a file:
+Logs are written on the **standard output** (`stdout`) of the server, in color when it is a terminal (ERROR red, WARN yellow). To keep a copy in a file, launch the server as usual:
 
 ```bash
 make server
 ```
 
-JSON encoding escapes control characters, so a player name containing terminal escape sequences cannot alter the terminal of the person reading the logs.
+JSON encoding escapes control characters, so a player name containing terminal escape sequences cannot alter the terminal of the person reading the logs.\
+Lines written by concurrent clients can be out of order by a few milliseconds: the `time` field is taken when the event happens.
 
 ### Monitoring and abuse detection
 
@@ -413,7 +465,7 @@ grep '"msg":"quest' server.log                       # quest activity
 grep '"source":"SERVER"' server.log                  # what the server said or did
 
 # with jq
-jq 'select(.player=="bob" or .source=="bob")' server.log                 # everything about bob
+jq 'select(.source=="bob" or .to=="bob")' server.log # everything about bob
 jq -r 'select(.msg=="client connected") | .ip' server.log | sort | uniq -c | sort -rn   # connections per address
 ```
 
@@ -421,7 +473,7 @@ Abuse is detected from: chat flooding (`abuse: chat spam`), oversized lines (`ab
 
 ### Performance
 
-`slog` is thread-safe and writes each line with a single `Write`, so lines from different goroutines are never mixed. The logs are written synchronously to the standard output, which stays fast for the size of this project, and broadcast events are logged once instead of once per recipient.
+With 20 simultaneous players each sending about 14 commands per second, the response time of an additional player stayed around 0.2 ms on average (about 1 ms at most), with logging to the terminal, to a file, or disabled. Each log line is written with a single `Write`, and a broadcast event is logged once, not once per recipient.
 
 ## Group Contributions
 
@@ -434,27 +486,27 @@ Abuse is detected from: chat flooding (`abuse: chat spam`), oversized lines (`ab
 
 ## Building and Running
 
-The Makefile provides one target per component:
+| Command | Description |
+|---|---|
+| `make install` | Download the dependencies |
+| `make server` | Start the server on `:8080` |
+| `make client` | Start the CLI client |
+| `make gui` (or `make gui`) | Start the GUI client |
+| `make help` | Show makefile commands |
+| `make build` | Build the three binaries in `bin/` |
+| `make lint` | `go vet` and `gofmt` check |
+| `make test` | Run the Go tests |
+| `make clean` | Remove binaries and logs |
+| `make kill` | Free port 8080 if an old server is still running |
 
-```bash
-make server   # starts the server on :8080
-make cli      # starts the CLI client
-make gui      # starts the GUI
-```
-
-Always start the server first. The server and the clients must be started from the root of the repository (the server loads `data/world.json`).
-
-To free the port if an old server is still running:
-
-```bash
-fuser -k 8080/tcp
-```
+Always start the server first, from the root of the repository (it loads `data/world.json`).
 
 ## Testing
 
 Run the server with the race detector to detect data races while testing:
 
 ```bash
+make lint
 go run -race ./cmd/server
 ```
 

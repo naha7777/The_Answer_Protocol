@@ -39,12 +39,11 @@ kill:
 
 help:
 	@echo "install         download dependencies"
-	@echo "run-server      start the server (port 8080)"
-	@echo "run-client      start the CLI client"
-	@echo "run-client-gui  start the GUI client"
+	@echo "server      start the server (port 8080)"
+	@echo "client      start the CLI client"
+	@echo "gui  start the GUI client"
 	@echo "build           build the 3 binaries in $(BIN_DIR)/"
 	@echo "lint            go vet + gofmt check"
-	@echo "lint-strict     lint + golangci-lint"
 	@echo "clean           remove binaries and logs"
 	@echo "kill            free port 8080"
 
