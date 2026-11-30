@@ -199,7 +199,7 @@ func (d *Dispatcher) handleUseItem(client *Client, args []string) {
 				npc.Hp += NPCsAction("USE_ITEM", client, npc.Strength, npc.Hp,
 					npc.Max_hp, npc.Name, d)
 				return
-			case "Strength POTION":
+			case "STRENGTH POTION":
 				client.strength += UseStrengthPotion(client, 4, d)
 				npc := FindNPC(d, client, client.target)
 				npc.Hp += NPCsAction("USE_ITEM", client, npc.Strength, npc.Hp,

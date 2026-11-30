@@ -66,7 +66,7 @@ func RemoveItemInventory(client *Client, item_id string, d *Dispatcher,
 		}
 	}
 	client.inventory = final_inventory
-	if verbose {
+	if verbose && found {
 		client.Send("OK dropped=%s", item_id)
 		SendRoom(d, client, "EVT PLAYER DROPPED %s", item_id)
 	}
