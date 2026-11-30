@@ -34,12 +34,15 @@ type BattleUI struct {
 	targetNPC       string
 	data            *Data
 	player          *Player
+	effects         map[string]string
+	effectOrder     []string
 	playerImg       *canvas.Image
 	npcImg          *canvas.Image
 	playerNameLabel *widget.Label
 	npcNameLabel    *widget.Label
 	playerLog       *widget.Label
 	npcLog          *widget.Label
+	effectsLog       *widget.Label
 	content         fyne.CanvasObject
 	npcHealth       *HealthBar
 	playerHealth    *HealthBar
@@ -67,6 +70,8 @@ func NewBattleUI(player *Player, data *Data) *BattleUI {
 		npcNameLabel:    widget.NewLabel("enemy"),
 		playerLog:       widget.NewLabel(""),
 		npcLog:          widget.NewLabel(""),
+		effectsLog:       widget.NewLabel(""),
+		effects:         map[string]string{},
 		player:          player,
 		data:            data,
 		npcAttack:       false,
@@ -112,6 +117,7 @@ func NewBattleUI(player *Player, data *Data) *BattleUI {
 
 	bottomBar := container.NewVBox(
 		container.NewCenter(b.playerLog),
+		container.NewCenter(b.effectsLog),
 		container.NewCenter(b.npcLog),
 		container.NewCenter(container.NewHBox(attackBtn, fleeBtn, defendBtn, itemsBtn)),
 	)
@@ -155,6 +161,7 @@ func (b *BattleUI) Update(atk AttackData) {
 // sprites and names, and initializes the combat UI with the first turn data.
 func (b *BattleUI) InitFight(atk AttackData) {
 	b.inFight = true
+	b.ClearEffects()
 	b.SetButtonsEnabled(true)
 	b.targetNPC = atk.NPCName
 	b.npcNameLabel.SetText(atk.NPCName)
@@ -184,6 +191,7 @@ func (b *BattleUI) SetButtonsEnabled(enabled bool) {
 // EndFight marks the current combat session as finished.
 func (b *BattleUI) EndFight() {
 	b.inFight = false
+	b.ClearEffects()
 }
 
 // parse unmarshals a raw JSON attack response string into the AttackData struct.

@@ -44,7 +44,7 @@ func ServerResponseEVT(msg client.Message, player *Player, data *Data) {
 		}
 	}
 	if len(m) >= 3 {
-		switch m[1] {
+		switch strings.ToUpper(m[1]) {
 		case "GROUP":
 			switch m[2] {
 			case "INVITE":
@@ -72,12 +72,11 @@ func ServerResponseEVT(msg client.Message, player *Player, data *Data) {
 				npcID := strings.Split(msg.Rest, "=")
 				npcMsg := ""
 				if len(npcID) >= 2 {
-					npcMsg = npcID[1] + " fled"
+					npcMsg = data.battleUI.targetNPC + " fled"
 					Popup(data.w, npcMsg)
 				}
 				data.battleUI.EndFight()
 				data.battleUI.SetButtonsEnabled(false)
-				data.g.inventory.Clear()
 				time.AfterFunc(3*time.Second, func() {
 					fyne.Do(func() {
 						data.w.SetContent(data.gameContent)
@@ -89,28 +88,46 @@ func ServerResponseEVT(msg client.Message, player *Player, data *Data) {
 			case "REGENERATION":
 				data.battleUI.npcLog.SetText(fmt.Sprintf("%s has regenerated", data.battleUI.targetNPC))
 			}
-		case "BEER":
-			// -5hp pour le player juste pendant le combat ?
-		case "SWORD":
-			// +5 de point de force ou attack pour le joueur
-		case "POISON":
-			if m[3] == "POTION" {
-				// -5 npc hp
-			} else {
-				// -5 player hp
-			}
-		case "STRENGTH":
-			if m[3] == "POTION" {
-				//  +5 de point de force ou attack pour le joueur
-			} else {
-				// +5 de point de force ou attack pour le npc
-			}
-		case "HEALTH":
-			if m[3] == "POTION" {
-				// +5 hp pour le player
-			} else {
-				// +5 hp pour le npc
-			}
+		case "BEER", "SWORD", "POISON", "STRENGTH", "HEALTH":
+			data.battleUI.HandleEffectEvt(msg.Raw)
+		// case "BEER":
+		// 	raw := strings.TrimPrefix(msg.Rest, "EVT BEER : ")
+		// 	message := strings.Split(raw, " ")
+		// 	data.battleUI.playerLog.SetText(fmt.Sprintf("You lost %s health points because of the beer. Alcohol is harmful...", message[0]))
+		// case "SWORD":
+		// 	raw := strings.TrimPrefix(msg.Rest, "EVT SWORD : ")
+		// 	message := strings.Split(raw, " ")
+		// 	data.battleUI.playerLog.SetText(fmt.Sprintf("You earned %s strength's points over %s turns", message[0], message[4]))
+		// case "POISON":
+		// 	if m[3] == "POTION" {
+		// 		raw := strings.TrimPrefix(msg.Rest, "EVT POISON POTION : ")
+		// 		message := strings.Split(raw, " ")
+		// 		data.battleUI.playerLog.SetText(fmt.Sprintf("Because of the poison, you lost %s health's points over %s turns", message[0], message[4]))
+		// 	} else {
+		// 		raw := strings.TrimPrefix(msg.Rest, "EVT POISON : ")
+		// 		message := strings.Split(raw, " ")
+		// 		data.battleUI.playerLog.SetText(fmt.Sprintf("Because of the poison, %s lost %s health's points over %s turns", data.battleUI.targetNPC, message[0], message[4]))
+		// 	}
+		// case "STRENGTH":
+		// 	if m[3] == "POTION" {
+		// 		raw := strings.TrimPrefix(msg.Rest, "EVT Strength POTION : ")
+		// 		message := strings.Split(raw, " ")
+		// 		data.battleUI.playerLog.SetText(fmt.Sprintf("Thanks to the strength's potion, you gain %s strength's points over %s turns", message[0], message[4]))
+		// 	} else {
+		// 		raw := strings.TrimPrefix(msg.Rest, "EVT Strength : ")
+		// 		message := strings.Split(raw, " ")
+		// 		data.battleUI.playerLog.SetText(fmt.Sprintf("Thanks to the strength's potion, you gain %s strength's points over %s turns", message[0], message[4]))
+		// 	}
+		// case "HEALTH":
+		// 	if m[3] == "POTION" {
+		// 		raw := strings.TrimPrefix(msg.Rest, "EVT HEALTH POTION : ")
+		// 		message := strings.Split(raw, " ")
+		// 		data.battleUI.playerLog.SetText(fmt.Sprintf("Thanks to the health's potion, you gain %s strength's points over %s turns", message[0], message[4]))
+		// 	} else {
+		// 		raw := strings.TrimPrefix(msg.Rest, "EVT HEALTH : ")
+		// 		message := strings.Split(raw, " ")
+		// 		data.battleUI.playerLog.SetText(fmt.Sprintf("Thanks to the health's potion, you gain %s strength's points over %s turns", message[0], message[4]))
+		// 	}
 		case "STATS":
 			if strings.HasPrefix(m[2], "players=") {
 				data.nb_players, err = strconv.Atoi(strings.TrimPrefix(m[2], "players="))
