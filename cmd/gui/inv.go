@@ -184,6 +184,7 @@ func (i *Inventory) Update(str string) {
 			i.objects = items
 		} else if items[0] == "" {
 			i.objects = []string{}
+			i.items.RemoveAll()
 		}
 	} else if strings.HasPrefix(str, "look=") {
 		str = strings.TrimPrefix(str, "look=")

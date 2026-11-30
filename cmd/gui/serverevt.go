@@ -77,7 +77,6 @@ func ServerResponseEVT(msg client.Message, player *Player, data *Data) {
 				}
 				data.battleUI.EndFight()
 				data.battleUI.SetButtonsEnabled(false)
-				data.g.inventory.Clear()
 				time.AfterFunc(3*time.Second, func() {
 					fyne.Do(func() {
 						data.w.SetContent(data.gameContent)
