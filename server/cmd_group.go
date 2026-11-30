@@ -55,7 +55,7 @@ func (d *Dispatcher) handleGroupJoin(client *Client, args []string) {
 	// a player can join a group if he received an invitation from the leader
 	// of the group
 	if len(args) == 0 {
-		client.Send("ERR 003 CANT_FIND_LEADER")
+		client.Send("ERR 023 CANT_FIND_LEADER")
 		return
 	}
 	d.mu.Lock()
@@ -66,7 +66,7 @@ func (d *Dispatcher) handleGroupJoin(client *Client, args []string) {
 	}
 	leader := strings.Join(args, " ")
 	if _, exists := d.clients[leader]; !exists {
-		client.Send("ERR 003 CANT_FIND_LEADER")
+		client.Send("ERR 023 CANT_FIND_LEADER")
 		return
 	}
 	if d.groups[leader] == nil {
@@ -101,9 +101,9 @@ func (d *Dispatcher) handleGroupLeave(client *Client, args []string) {
 	}
 	current_group := client.group
 	delete(current_group.members, client.name)
+	SendGroup(d, client, "EVT GROUP LEAVE %s", client.name)
 	client.group = nil
 	client.Send("OK group_leaved=%s", current_group.id)
-	SendGroup(d, client, "EVT GROUP LEAVE %s", client.name)
 	if len(current_group.members) > 0 {
 		// if this player is the leader of the group, the new leader will be
 		// the next who enterred in the group

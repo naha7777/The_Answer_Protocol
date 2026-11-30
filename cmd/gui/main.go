@@ -124,7 +124,7 @@ func main() {
 					return
 				}
 				fmt.Println(msg.Raw)
-				if msg.Raw == "GAME OVER" {
+				if msg.Raw == "EVT GAME OVER" {
 					gameOver = true
 					PopupGameOver(data.w, func() {
 						a.Quit()

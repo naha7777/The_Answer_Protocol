@@ -172,7 +172,7 @@ The CLI puts the terminal in raw mode (`golang.org/x/term`) to handle the histor
 | `CHAT GROUP <msg>` | `OK` (sender) | `ERR 401 NOT_IN_GROUP`, `ERR 006 NO_CHAT_SPECIFIED`, `ERR 008 MISSING_MESSAGE`, `ERR 018 SPAM` | `EVT GROUP CHAT <username> <message>` to group members |
 | `GROUP CREATE <id>` | `OK group_created=<id>` | `ERR 402 ALREADY_IN_GROUP` | none |
 | `GROUP INVITE <user>` | `OK group_invited=<username>` | `ERR 003 CANT_FIND_USER`, `ERR 402 ALREADY_IN_GROUP`, `ERR 022 NOT_LEADER` | `EVT GROUP INVITE <leadername>` to the invited user |
-| `GROUP JOIN <leader>` | `OK group_joined=<id>` | `ERR 402 ALREADY_IN_GROUP`, `ERR 003 CANT_FIND_LEADER`, `ERR 004 THIS_USER_IS_NOT_A_LEADER`, `ERR 005 REQUIRE_INVITATION` | `EVT GROUP JOIN <username>` to members |
+| `GROUP JOIN <leader>` | `OK group_joined=<id>` | `ERR 402 ALREADY_IN_GROUP`, `ERR 023 CANT_FIND_LEADER`, `ERR 004 THIS_USER_IS_NOT_A_LEADER`, `ERR 005 REQUIRE_INVITATION` | `EVT GROUP JOIN <username>` to members |
 | `GROUP LEAVE` | `OK GROUP LEAVE <group_id>` | `ERR 401 NOT_IN_GROUP` | `EVT GROUP LEAVE <username>` to remaining members |
 | `INFO_GROUP` | `OK group_infos={"group": {"Id":"<group_ID>", "Leader":"group_Leader", "Members":"[<username> <username> <username>]", "Invited":"[<username>]"}` | `ERR 401 NOT_IN_GROUP` | none |
 | `QUEST <npc name or npc id>` | `OK quest={"quest_npc": "jewelry_merchant", "quest_id": "princess_necklace", "description": "Bring me a beautiful necklace please.", "reward": "Bravery", "status": "available"}` | `ERR 015 NO_QUEST_AVAILABLE`, `ERR 404 NPC_NOT_FOUND` | `EVT QUEST took=<quest_id>` |
@@ -202,7 +202,7 @@ The CLI puts the terminal in raw mode (`golang.org/x/term`) to handle the histor
 | 901 | SEND_FAILED | RFC |
 | 001  | UNKNOWN_COMMAND | **custom (not in RFC)** |
 | 002 | YOU_MUST_BE_CONNECTED | **custom (not in RFC)** |
-| 003 | CANT_FIND_USER / CANT_FIND_LEADER | **custom (not in RFC)** |
+| 003 | CANT_FIND_USER | **custom (not in RFC)** |
 | 004 | THIS_USER_IS_NOT_A_LEADER | **custom (not in RFC)** |
 | 005 | REQUIRE_INVITATION | **custom (not in RFC)** |
 | 006 | NO_CHAT_SPECIFIED | **custom (not in RFC)** |
@@ -222,6 +222,7 @@ The CLI puts the terminal in raw mode (`golang.org/x/term`) to handle the histor
 | 020 | INVALID_INPUT | **custom (not in RFC)** |
 | 021 | NAME_TOO_LONG | **custom (not in RFC)** |
 | 022 | NOT_LEADER | **custom (not in RFC)** |
+| 023 | CANT_FIND_LEADER | **custom (not in RFC)** |
 | 500 | INTERNAL | **custom (not in RFC)** |
 
 ### Events

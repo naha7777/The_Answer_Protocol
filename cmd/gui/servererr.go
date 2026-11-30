@@ -35,7 +35,7 @@ func ServerResponseERR(msg client.Message, player *Player, data *Data) {
 	case "003":
 		Popup(data.w, "Player not found")
 	case "004":
-		Popup(data.w, "You are not the leader")
+		Popup(data.w, "This user is not the leader")
 	case "005":
 		Popup(data.w, "You need an invitation")
 	case "006":
@@ -57,7 +57,7 @@ func ServerResponseERR(msg client.Message, player *Player, data *Data) {
 	case "014":
 		Popup(data.w, "I respect the 1v1")
 	case "015":
-		Popup(data.w, "Don't have no quest for you")
+		Popup(data.w, "I have no quest for you")
 	case "016":
 		Popup(data.w, "Line too long")
 	case "017":
@@ -70,6 +70,10 @@ func ServerResponseERR(msg client.Message, player *Player, data *Data) {
 		Popup(data.w, "Invalid input")
 	case "021":
 		Popup(data.w, "Name is too long")
+	case "022":
+		Popup(data.w, "You are not leader")
+	case "023":
+		Popup(data.w, "Leader not found")
 	case "500":
 		Popup(data.w, "Internal error")
 	default:
