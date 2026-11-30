@@ -40,7 +40,7 @@ func PopupGameOver(w fyne.Window, onDone func()) {
 	PopupBanner(w, "GAME OVER", "You are dead.... BYE!", color.NRGBA{R: 220, G: 20, B: 20, A: 255}, onDone)
 }
 
-func PopupLostConnection(w fyne.Window, onDone func()){
+func PopupLostConnection(w fyne.Window, onDone func()) {
 	PopupBanner(w, "LOST CONNECTION", "The server is unreachable.... BYE!", color.NRGBA{R: 255, G: 140, B: 0, A: 255}, onDone)
 }
 
@@ -78,6 +78,7 @@ func PopupBanner(w fyne.Window, titleTxt, subTxt string, titleColor color.Color,
 		})
 	})
 }
+
 // Put popup that disappear after duration seconds
 func PopupWithDuration(w fyne.Window, txt string, duration time.Duration) {
 	if duration <= 0 {

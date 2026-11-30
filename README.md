@@ -379,7 +379,13 @@ An inventory is full at 100 items.
 
 ```bash
 # control characters are rejected (ERR 020)
-printf 'CONNECT \033[2J\n' | timeout 3 nc localhost 8080
+
+# terminal 1
+nc localhost 8080
+connect g
+
+# terminal 2
+printf 'CONNECT \033[2J\n' | nc localhost 8080
 ```
 
 ## Server Logging

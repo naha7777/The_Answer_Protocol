@@ -18,13 +18,27 @@ func (d *Dispatcher) removeClient(client *Client) {
 		return
 	}
 	if client.group != nil {
+		if client.group.leader == client.name {
+			if len(client.group.members) > 0 {
+				for _, m := range client.group.members {
+					if m.name != client.name {
+						client.group.leader = m.name
+						break
+					}
+				}
+			} else {
+				client.group.leader = ""
+			}
+		}
 		delete(client.group.members, client.name)
+		SendGroup(d, client, "EVT GROUP LEAVE %s", client.name)
 		client.group = nil
 	}
 	if client.inventory != nil {
 		RemoveItemInventory(client, "false_item", d, false, "drop")
 	}
 	if client.room != nil {
+		SendRoom(d, client, "EVT ROOM PRESENCE LEAVE %s", client.name)
 		client.room.Players = Remove(client.name, client.room.Players)
 		client.room = nil
 	}

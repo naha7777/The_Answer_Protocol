@@ -108,8 +108,10 @@ func (d *Dispatcher) handleGroupLeave(client *Client, args []string) {
 		// if this player is the leader of the group, the new leader will be
 		// the next who enterred in the group
 		for _, m := range current_group.members {
-			current_group.leader = m.name
-			break
+			if m.name != client.name {
+				current_group.leader = m.name
+				break
+			}
 		}
 	} else {
 		// if the leader was alone in his group, the group has no leader anymore
