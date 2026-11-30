@@ -24,10 +24,10 @@ func ServerResponseOK(msg client.Message, player *Player, data *Data) {
 		data.bg.File = "./data/" + roomID + ".jpeg"
 		data.bg.Refresh()
 		player.move = false
-		data.playerInfo.Update(*data)
 		data.cb.Update(player.room.exits)
 		data.conn.Send("LOOK")
 		data.conn.Send("INVENTORY")
+		data.playerInfo.Update(*data)
 
 	case msg.Rest == "bye":
 		data.a.Quit()
@@ -69,6 +69,7 @@ func ServerResponseOK(msg client.Message, player *Player, data *Data) {
 	case strings.HasPrefix(msg.Rest, "inventory="):
 		// data.g.inventory.BuildInv(msg.Rest)
 		data.g.Update(msg.Rest)
+		data.playerInfo.Update(*data)
 
 	// LOOK
 	case strings.HasPrefix(msg.Rest, "look="):
@@ -93,10 +94,11 @@ func ServerResponseOK(msg client.Message, player *Player, data *Data) {
 	case strings.HasPrefix(msg.Rest, "flee="):
 		if strings.Contains(msg.Rest, "=succed") {
 			data.battleUI.EndFight()
-			data.playerInfo.Update(*data)
-			data.w.SetContent(data.gameContent)
 			data.conn.Send("INVENTORY")
 			data.conn.Send("LOOK")
+			data.playerInfo.Update(*data)
+			data.w.SetContent(data.gameContent)
+
 		}
 	case strings.HasPrefix(msg.Rest, "attack="):
 		raw := strings.TrimPrefix(msg.Rest, "attack=")
@@ -124,9 +126,8 @@ func ServerResponseOK(msg client.Message, player *Player, data *Data) {
 		if !data.battleUI.inFight {
 			data.battleUI.InitFight(atk)
 			data.w.SetContent(data.battleContent)
-		} else if !data.battleUI.npcAttack {
-			data.battleUI.Update(atk)
 		} else {
+			data.conn.Send("INVENTORY")
 			data.battleUI.Update(atk)
 		}
 	case strings.HasPrefix(msg.Rest, "status="):
