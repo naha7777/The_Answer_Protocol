@@ -72,11 +72,12 @@ func ServerResponseEVT(msg client.Message, player *Player, data *Data) {
 				npcID := strings.Split(msg.Rest, "=")
 				npcMsg := ""
 				if len(npcID) >= 2 {
-					npcMsg = npcID[1] + " fled"
+					npcMsg = data.battleUI.targetNPC + " fled"
 					Popup(data.w, npcMsg)
 				}
 				data.battleUI.EndFight()
 				data.battleUI.SetButtonsEnabled(false)
+				// data.g.inventory.Clear()
 				time.AfterFunc(3*time.Second, func() {
 					fyne.Do(func() {
 						data.w.SetContent(data.gameContent)
