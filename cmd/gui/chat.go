@@ -5,6 +5,7 @@ package main
 // \===========================================/
 
 import (
+	"errors"
 	"image/color"
 	"strings"
 	"the_answer_protocol/client"
@@ -52,6 +53,7 @@ func NewChat(w fyne.Window, p *Player, conn *client.Conn) *Chat {
 	c.scroll = container.NewScroll(c.messages)
 	c.entry = widget.NewEntry()
 	c.entry.SetPlaceHolder("GLOBAL chat...")
+	c.entry.Validator = Is_too_long
 	// Send with enter key
 	c.entry.OnSubmitted = func(string) { c.send() }
 
@@ -104,6 +106,9 @@ func (c *Chat) send() {
 		Popup(c.window, "You are not in a group")
 		return
 	}
+	if err := c.entry.Validate(); err != nil {
+		return
+	}
 	if err := c.conn.Send("CHAT " + c.scope + " " + text); err != nil {
 		Popup(c.window, "ERR 901 SEND_FAILED")
 		return
@@ -112,6 +117,13 @@ func (c *Chat) send() {
 		c.addLine(c.scope, c.player.name, text, c.txtColor)
 	}
 	c.entry.SetText("")
+}
+
+func Is_too_long(str string) error {
+	if len(str) > 512 {
+		return errors.New("The string is too long")
+	}
+	return nil
 }
 
 func (c *Chat) setChannel(scope string, col color.Color) {
