@@ -89,26 +89,42 @@ func ServerResponseEVT(msg client.Message, player *Player, data *Data) {
 				data.battleUI.npcLog.SetText(fmt.Sprintf("%s has regenerated", data.battleUI.targetNPC))
 			}
 		case "BEER":
-			// -5hp pour le player juste pendant le combat ?
+			raw := strings.TrimPrefix(msg.Rest, "EVT BEER : ")
+			message := strings.Split(raw, " ")
+			data.battleUI.playerLog.SetText(fmt.Sprintf("You lost %s health points because of the beer. Alcohol is harmful...", message[0]))
 		case "SWORD":
-			// +5 de point de force ou attack pour le joueur
+			raw := strings.TrimPrefix(msg.Rest, "EVT SWORD : ")
+			message := strings.Split(raw, " ")
+			data.battleUI.playerLog.SetText(fmt.Sprintf("You earned %s strength's points over %s turns", message[0], message[4]))
 		case "POISON":
 			if m[3] == "POTION" {
-				// -5 npc hp
+				raw := strings.TrimPrefix(msg.Rest, "EVT POISON POTION : ")
+				message := strings.Split(raw, " ")
+				data.battleUI.playerLog.SetText(fmt.Sprintf("Because of the poison, you lost %s health's points over %s turns", message[0], message[4]))
 			} else {
-				// -5 player hp
+				raw := strings.TrimPrefix(msg.Rest, "EVT POISON : ")
+				message := strings.Split(raw, " ")
+				data.battleUI.playerLog.SetText(fmt.Sprintf("Because of the poison, %s lost %s health's points over %s turns", data.battleUI.targetNPC, message[0], message[4]))
 			}
 		case "STRENGTH":
 			if m[3] == "POTION" {
-				//  +5 de point de force ou attack pour le joueur
+				raw := strings.TrimPrefix(msg.Rest, "EVT Strength POTION : ")
+				message := strings.Split(raw, " ")
+				data.battleUI.playerLog.SetText(fmt.Sprintf("Thanks to the strength's potion, you gain %s strength's points over %s turns", message[0], message[4]))
 			} else {
-				// +5 de point de force ou attack pour le npc
+				raw := strings.TrimPrefix(msg.Rest, "EVT Strength : ")
+				message := strings.Split(raw, " ")
+				data.battleUI.playerLog.SetText(fmt.Sprintf("Thanks to the strength's potion, you gain %s strength's points over %s turns", message[0], message[4]))
 			}
 		case "HEALTH":
 			if m[3] == "POTION" {
-				// +5 hp pour le player
+				raw := strings.TrimPrefix(msg.Rest, "EVT HEALTH POTION : ")
+				message := strings.Split(raw, " ")
+				data.battleUI.playerLog.SetText(fmt.Sprintf("Thanks to the health's potion, you gain %s strength's points over %s turns", message[0], message[4]))
 			} else {
-				// +5 hp pour le npc
+				raw := strings.TrimPrefix(msg.Rest, "EVT HEALTH : ")
+				message := strings.Split(raw, " ")
+				data.battleUI.playerLog.SetText(fmt.Sprintf("Thanks to the health's potion, you gain %s strength's points over %s turns", message[0], message[4]))
 			}
 		case "STATS":
 			if strings.HasPrefix(m[2], "players=") {
