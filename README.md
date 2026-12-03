@@ -598,6 +598,7 @@ Line too long (answer `ERR 016 LINE_TOO_LONG`, connection kept open):
 ### AI Usage
 
 AI was used as a helper for:
+- image generation for characters and rooms,
 - understanding and debugging errors (panic on a nil pointer, import cycle, `null` instead of `[]` in JSON, port already in use, `use of closed network connection`),
 - understanding the specification (TCP fragmentation and coalescence, resource management, security considerations),
 - suggestions for the clean shutdown of the server and the CLI, the raw-mode input with history, the line size limit and the anti-spam,
